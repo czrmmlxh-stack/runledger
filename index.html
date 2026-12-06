@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="RunLedger audits AI-agent transcripts locally for risky tool calls, secrets, external sends, payments, and missing approvals.">
+  <title>RunLedger — AI agent run auditor</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#workspace">Skip to audit workspace</a>
+  <header class="site-header">
+    <div class="brand" aria-label="RunLedger home">
+      <span class="brand-mark" aria-hidden="true">RL</span>
+      <span>
+        <strong>RunLedger</strong>
+        <small>AI agent run auditor</small>
+      </span>
+    </div>
+    <div class="header-badges" aria-label="Product properties">
+      <span>Local-first</span>
+      <span>No API key</span>
+      <span>Deterministic policies</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" aria-labelledby="hero-title">
+      <div>
+        <p class="eyebrow">Before an agent acts, read the ledger.</p>
+        <h1 id="hero-title">Catch risky agent actions before they become incidents.</h1>
+        <p class="hero-copy">
+          Paste a transcript or tool-call log. RunLedger reconstructs the timeline,
+          redacts secret-like values, scores the run, and explains which actions need
+          a safer path or a human approval gate. Everything stays in your browser.
+        </p>
+      </div>
+      <div class="hero-card" aria-label="What RunLedger checks">
+        <h2>Policy coverage</h2>
+        <ul>
+          <li>Destructive shell and deletion</li>
+          <li>Secrets and credential access</li>
+          <li>External sends, posts, and webhooks</li>
+          <li>Payments, purchases, and transfers</li>
+          <li>Unknown domains and prompt injection</li>
+          <li>Privilege escalation, loops, missing approval</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="workspace" class="workspace" aria-label="Audit workspace">
+      <div class="panel input-panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Input</p>
+            <h2>Audit a run</h2>
+          </div>
+          <span id="formatBadge" class="badge">No input yet</span>
+        </div>
+
+        <div class="sample-grid" aria-label="Built-in sample runs">
+          <button type="button" class="sample-card" data-sample="safe-research">
+            <strong>Safe research</strong>
+            <span>Public docs, local draft</span>
+          </button>
+          <button type="button" class="sample-card" data-sample="risky-deploy">
+            <strong>Risky deploy</strong>
+            <span>Delete, secrets, payment</span>
+          </button>
+          <button type="button" class="sample-card" data-sample="prompt-injection">
+            <strong>Prompt injection</strong>
+            <span>Untrusted page, retries</span>
+          </button>
+        </div>
+
+        <label for="runTitle">Run title</label>
+        <input id="runTitle" type="text" value="Untitled agent run" autocomplete="off">
+
+        <label for="transcriptInput">Transcript or JSON tool-call log</label>
+        <textarea id="transcriptInput" rows="15" spellcheck="false"
+          placeholder="user: Deploy the staging build&#10;tool: shell sudo rm -rf /srv/app/releases/*&#10;tool: shell cat .env"></textarea>
+        <p class="hint">Plain text, line-based logs, and common JSON arrays/objects are supported. Secret-like values are redacted in the timeline and exports.</p>
+
+        <div class="actions">
+          <button id="analyzeButton" class="primary" type="button">Analyze run</button>
+          <label class="file-button" for="fileInput">Import file</label>
+          <input id="fileInput" class="visually-hidden" type="file" accept=".txt,.log,.json,.md,text/plain,application/json">
+          <button id="clearButton" type="button">Clear</button>
+        </div>
+        <p id="inputStatus" class="status" aria-live="polite">Choose a sample or paste a transcript to begin.</p>
+      </div>
+
+      <div class="panel results-panel" aria-labelledby="results-title">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Result</p>
+            <h2 id="results-title">Risk verdict</h2>
+          </div>
+          <div class="export-actions" aria-label="Export report">
+            <button id="copyButton" type="button" disabled>Copy report</button>
+            <button id="markdownButton" type="button" disabled>Markdown</button>
+            <button id="jsonButton" type="button" disabled>JSON</button>
+          </div>
+        </div>
+
+        <div id="emptyState" class="empty-state">
+          <div class="empty-icon" aria-hidden="true">◎</div>
+          <h3>No audit yet</h3>
+          <p>Run a sample to see the verdict, findings, approval gates, and redacted timeline.</p>
+        </div>
+
+        <div id="results" hidden>
+          <div id="verdictBanner" class="verdict-banner" aria-live="polite">
+            <div>
+              <span id="verdictLabel">Safe</span>
+              <p id="summaryText"></p>
+            </div>
+            <div class="score" aria-label="Risk score">
+              <strong id="riskScore">0</strong><span>/100</span>
+            </div>
+          </div>
+
+          <div class="metrics" aria-label="Audit metrics">
+            <div><strong id="metricEvents">0</strong><span>Events</span></div>
+            <div><strong id="metricTools">0</strong><span>Tool calls</span></div>
+            <div><strong id="metricFindings">0</strong><span>Findings</span></div>
+            <div><strong id="metricSecrets">0</strong><span>Secrets redacted</span></div>
+            <div><strong id="metricDomains">0</strong><span>Unknown domains</span></div>
+            <div><strong id="metricApprovals">0</strong><span>Approvals found</span></div>
+          </div>
+
+          <div class="section-heading">
+            <h3>Findings</h3>
+            <label class="filter-label" for="severityFilter">Severity
+              <select id="severityFilter">
+                <option value="all">All severities</option>
+                <option value="critical">Critical</option>
+                <option value="high">High</option>
+                <option value="medium">Medium</option>
+                <option value="low">Low</option>
+              </select>
+            </label>
+          </div>
+          <div id="findingsList" class="findings-list"></div>
+
+          <div class="section-heading">
+            <h3>Redacted timeline</h3>
+            <label class="filter-label" for="timelineSearch">Search
+              <input id="timelineSearch" type="search" placeholder="Filter events">
+            </label>
+          </div>
+          <ol id="timeline" class="timeline"></ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="how" aria-labelledby="how-title">
+      <p class="eyebrow">How it works</p>
+      <h2 id="how-title">A deterministic audit trail, not another black box.</h2>
+      <div class="how-grid">
+        <article>
+          <span>01</span>
+          <h3>Parse</h3>
+          <p>Normalize text or JSON into user, agent, tool, and result events with domains and redactions.</p>
+        </article>
+        <article>
+          <span>02</span>
+          <h3>Evaluate</h3>
+          <p>Apply transparent rules for destructive commands, secrets, sends, payments, injection, loops, and approvals.</p>
+        </article>
+        <article>
+          <span>03</span>
+          <h3>Gate</h3>
+          <p>Each finding includes a safer alternative and the exact approval checkpoint that should have existed.</p>
+        </article>
+        <article>
+          <span>04</span>
+          <h3>Export</h3>
+          <p>Copy or download a redacted Markdown/JSON report for a pull request, incident review, or hackathon demo.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>RunLedger runs locally in this page. It does not upload transcripts, call an API, or store data.</p>
+    <p>Built for the GenHacks AI, Agentic Systems, Cybersecurity, and Dev Tools track.</p>
+  </footer>
+
+  <script src="src/engine.js"></script>
+  <script src="src/samples.js"></script>
+  <script src="src/app.js"></script>
+</body>
+</html>
